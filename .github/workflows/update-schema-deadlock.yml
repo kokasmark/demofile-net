@@ -1,7 +1,11 @@
+
 name: Update schemas (Deadlock)
 
 on:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   update-schema-deadlock:
@@ -24,15 +28,6 @@ jobs:
         run: |
           dotnet run --project src/DemoFile.FindLiveMatch/DemoFile.FindLiveMatch.csproj -- deadlock
 
-      # Steam deems the connection suspicious as it's coming from GitHub
-      - name: Connect to Tailscale
-        uses: tailscale/github-action@v3
-        with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          tags: tag:demofile-net-gh-runner
-          use-cache: "true"
-
       - name: Download latest DepotDownloader app
         run: |
           Write-Output "Downloading DepotDownloader..."
@@ -43,14 +38,8 @@ jobs:
 
       - name: Download Deadlock binaries
         run: |
-          Write-Output "Setting exit node..."
-          tailscale set --exit-node=homeassistant
-
           Write-Output "Downloading Deadlock binaries..."
           & ".\depot_downloader\DepotDownloader.exe" -app 1422450 -depot 1422452 -dir ./deadlock -username "${{ secrets.STEAM_USERNAME }}" -password "${{ secrets.STEAM_PASSWORD }}"
-
-          Write-Output "Removing exit node..."
-          tailscale set --exit-node= 
 
       - name: Download latest DumpSource2
         run: |
@@ -75,14 +64,13 @@ jobs:
         id: check_changes
         run: |
           git add src/DemoFile.Game.Deadlock/**
-          $gitDiff = git diff --staged --quiet
+          git diff --staged --quiet
           if ($LASTEXITCODE -eq 0) {
             Write-Output "No changes detected"
             "has_changes=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           } else {
             Write-Output "Changes detected"
             "has_changes=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-            Write-Output "Changed files:"
             git diff --staged --name-only
           }
 
@@ -94,5 +82,3 @@ jobs:
 
           git commit -m "Update schema files with DumpSource2"
           git push origin ${{ github.ref_name }}
-
-          Write-Output "Changes committed and pushed successfully"
